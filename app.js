@@ -50,7 +50,61 @@
     lastInquiryText: "",
   };
 
+  const STORAGE_FILTER_KEY = "zpfz_jiapu_filter_v1";
+  const STORAGE_BAG_KEY = "zpfz_jiapu_bag_v1";
+
   const $ = (id) => document.getElementById(id);
+
+  function saveBagToStorage() {
+    try {
+      const arr = Array.from(state.bag.entries());
+      if (arr.length) localStorage.setItem(STORAGE_BAG_KEY, JSON.stringify(arr));
+      else localStorage.removeItem(STORAGE_BAG_KEY);
+    } catch {}
+  }
+
+  function loadBagFromStorage() {
+    try {
+      const raw = localStorage.getItem(STORAGE_BAG_KEY);
+      if (!raw) return;
+      const arr = JSON.parse(raw);
+      if (Array.isArray(arr)) {
+        for (const [k, v] of arr) {
+          if (k != null && v && typeof v === "object") {
+            state.bag.set(Number(k), v);
+          }
+        }
+      }
+    } catch {}
+  }
+
+  function saveFiltersToStorage() {
+    try {
+      const provName = state.provIdx >= 0 ? state.meta?.provinces?.[state.provIdx]?.name || "" : "";
+      const payload = {
+        surname: state.surname,
+        prov: provName,
+        region: state.region,
+        hall: state.hall,
+        genre: state.genre,
+        q: state.q,
+        sortBy: state.sortBy,
+        page: state.page,
+      };
+      const hasAny = Boolean(
+        payload.surname ||
+          payload.prov ||
+          payload.region ||
+          payload.hall ||
+          payload.genre ||
+          (payload.q && payload.q.trim()) ||
+          payload.sortBy !== "default" ||
+          payload.page > 1
+      );
+      if (hasAny) localStorage.setItem(STORAGE_FILTER_KEY, JSON.stringify(payload));
+      else localStorage.removeItem(STORAGE_FILTER_KEY);
+    } catch {}
+  }
 
   function esc(s) {
     return String(s ?? "")
@@ -337,8 +391,8 @@
       renderSurnameLoreCard();
       renderFacetPanel(null);
       renderHallAdvisor();
-      updateSeoAndUrl();
       renderBooks();
+      updateSeoAndUrl();
       return;
     }
 
@@ -420,8 +474,8 @@
     renderSurnameLoreCard();
     renderFacetPanel(facetData);
     renderHallAdvisor();
-    updateSeoAndUrl();
     renderBooks();
+    updateSeoAndUrl();
   }
 
   function renderHallAdvisor() {
@@ -585,10 +639,13 @@
     if (state.hall) params.set("hall", state.hall);
     if (state.genre) params.set("genre", state.genre);
     if (state.q.trim()) params.set("q", state.q.trim());
+    if (state.sortBy && state.sortBy !== "default") params.set("sort", state.sortBy);
+    if (state.page > 1) params.set("page", String(state.page));
 
     const qs = params.toString();
     const newUrl = qs ? `${location.pathname}?${qs}` : location.pathname;
     window.history.replaceState(null, "", newUrl);
+    saveFiltersToStorage();
 
     const baseTitle = state.cfg?.site_title || "古籍家谱电子书目录";
     if (state.surname) {
@@ -783,9 +840,14 @@
     state.hall = "";
     state.genre = "";
     state.q = "";
+    state.sortBy = "default";
     state.page = 1;
     $("surnameInput").value = "";
     if ($("qInput")) $("qInput").value = "";
+    if ($("sortSelect")) $("sortSelect").value = "default";
+    try {
+      localStorage.removeItem(STORAGE_FILTER_KEY);
+    } catch {}
     renderSurnames();
     executeFilter();
   }
@@ -847,6 +909,7 @@
       if (!state.surname) {
         // 还没输必填姓氏时，先更新地区下拉框并轻提示输入姓氏
         if (state.allPool) rebuildCascadingControls(state.allPool);
+        saveFiltersToStorage();
         showSurnameWarn();
         return;
       }
@@ -857,6 +920,7 @@
       state.region = e.target.value;
       state.page = 1;
       if (!state.surname) {
+        saveFiltersToStorage();
         showSurnameWarn();
         return;
       }
@@ -929,6 +993,7 @@
           const b = findBookInCurrentOrPool(num);
           if (b) state.bag.set(num, b);
         }
+        saveBagToStorage();
         renderBooks();
         updateBagUI();
         return;
@@ -967,12 +1032,14 @@
       if (state.page > 1) {
         state.page--;
         renderBooks();
+        updateSeoAndUrl();
         window.scrollTo({ top: 220, behavior: "smooth" });
       }
     };
     $("nextBtn").onclick = () => {
       state.page++;
       renderBooks();
+      updateSeoAndUrl();
       window.scrollTo({ top: 220, behavior: "smooth" });
     };
 
@@ -983,6 +1050,7 @@
 
     $("clearBagBtn").onclick = () => {
       state.bag.clear();
+      saveBagToStorage();
       renderBooks();
       updateBagUI();
     };
@@ -1078,22 +1146,69 @@
     if (state.cfg.site_subtitle) $("siteSubtitle").textContent = state.cfg.site_subtitle;
     if (state.cfg.bundle_tip && $("footerBundleTip")) $("footerBundleTip").textContent = state.cfg.bundle_tip;
 
+    loadBagFromStorage();
+    updateBagUI();
+
     const urlParams = new URLSearchParams(window.location.search);
-    if (urlParams.get("surname")) {
-      state.surname = normalizeSurnameInput(urlParams.get("surname"));
-      $("surnameInput").value = state.surname;
-    }
-    if (urlParams.get("prov")) {
-      const pv = urlParams.get("prov");
-      const idx = state.meta.provinces.findIndex((x) => x.name === pv);
-      if (idx >= 0) state.provIdx = idx;
-    }
-    if (urlParams.get("region")) state.region = urlParams.get("region");
-    if (urlParams.get("hall")) state.hall = urlParams.get("hall");
-    if (urlParams.get("genre")) state.genre = urlParams.get("genre");
-    if (urlParams.get("q") && $("qInput")) {
-      state.q = urlParams.get("q");
-      $("qInput").value = state.q;
+    const hasUrlFilter = ["surname", "prov", "region", "hall", "genre", "q", "sort", "page"].some((k) =>
+      urlParams.has(k)
+    );
+
+    if (hasUrlFilter) {
+      if (urlParams.get("surname")) {
+        state.surname = normalizeSurnameInput(urlParams.get("surname"));
+        $("surnameInput").value = state.surname;
+      }
+      if (urlParams.get("prov")) {
+        const pv = urlParams.get("prov");
+        const idx = state.meta.provinces.findIndex((x) => x.name === pv);
+        if (idx >= 0) state.provIdx = idx;
+      }
+      if (urlParams.get("region")) state.region = urlParams.get("region");
+      if (urlParams.get("hall")) state.hall = urlParams.get("hall");
+      if (urlParams.get("genre")) state.genre = urlParams.get("genre");
+      if (urlParams.get("q") && $("qInput")) {
+        state.q = urlParams.get("q");
+        $("qInput").value = state.q;
+      }
+      if (urlParams.get("sort")) {
+        state.sortBy = urlParams.get("sort");
+        if ($("sortSelect")) $("sortSelect").value = state.sortBy;
+      }
+      if (urlParams.get("page")) {
+        state.page = Math.max(1, parseInt(urlParams.get("page"), 10) || 1);
+      }
+    } else {
+      try {
+        const savedRaw = localStorage.getItem(STORAGE_FILTER_KEY);
+        if (savedRaw) {
+          const sv = JSON.parse(savedRaw);
+          if (sv && typeof sv === "object") {
+            if (sv.surname) {
+              state.surname = normalizeSurnameInput(sv.surname);
+              $("surnameInput").value = state.surname;
+            }
+            if (sv.prov) {
+              const idx = state.meta.provinces.findIndex((x) => x.name === sv.prov);
+              if (idx >= 0) state.provIdx = idx;
+            }
+            if (sv.region) state.region = sv.region;
+            if (sv.hall) state.hall = sv.hall;
+            if (sv.genre) state.genre = sv.genre;
+            if (sv.q && $("qInput")) {
+              state.q = sv.q;
+              $("qInput").value = state.q;
+            }
+            if (sv.sortBy) {
+              state.sortBy = sv.sortBy;
+              if ($("sortSelect")) $("sortSelect").value = state.sortBy;
+            }
+            if (sv.page) {
+              state.page = Math.max(1, parseInt(sv.page, 10) || 1);
+            }
+          }
+        }
+      } catch {}
     }
 
     bindEvents();
