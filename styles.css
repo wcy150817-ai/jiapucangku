@@ -612,7 +612,7 @@ body {
   text-align: center;
   color: var(--ink-light);
   font-size: 12px;
-  padding: 28px 16px 12px;
+  padding: 28px 16px 120px;
 }
 
 @media (max-width: 760px) {
@@ -814,7 +814,7 @@ body {
   line-height: 1.5;
 }
 
-/* 免费人工协查表单（强力微信引流漏斗） */
+/* 人工协查表单 */
 .assist-banner {
   background: linear-gradient(135deg, #271f1b 0%, #3a2923 100%);
   color: #f9f3e8;
@@ -1195,7 +1195,7 @@ body {
   }
 }
 
-/* 低调朴实的打包优惠与购前须知卡 */
+/* 服务说明卡 */
 .bundle-note-card {
   background: #fdfaf3;
   border: 1px solid #dfd3bd;
@@ -1248,4 +1248,98 @@ body {
   .bundle-note-grid {
     grid-template-columns: 1fr;
   }
+}
+
+
+/* 书目索引合规声明与高密度长尾表格样式 */
+.crumb-nav {
+  font-size: 12.5px;
+  color: var(--ink-light);
+  margin-bottom: 10px;
+}
+.crumb-nav a {
+  color: var(--ink-mid);
+  text-decoration: none;
+}
+.crumb-nav a:hover {
+  color: var(--cinnabar);
+}
+.compliance-box {
+  background: #f8f4ea;
+  border: 1px solid #ded3be;
+  border-radius: 10px;
+  padding: 14px 18px;
+  margin-top: 18px;
+  font-size: 12.5px;
+  color: var(--ink-mid);
+  line-height: 1.65;
+}
+.compliance-title {
+  font-weight: 700;
+  font-size: 13.5px;
+  color: var(--ink-dark);
+  margin-bottom: 6px;
+}
+.compliance-list {
+  padding-left: 18px;
+  margin: 0;
+}
+.compliance-list li {
+  margin-bottom: 4px;
+}
+.service-tag {
+  font-size: 12px;
+  color: var(--ink-mid);
+  background: #f5efe2;
+  border: 1px solid #e2d7c1;
+  padding: 2px 8px;
+  border-radius: 5px;
+}
+.seo-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--line-warm);
+  border-radius: 10px;
+  background: #fffefb;
+}
+.seo-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.seo-table th {
+  background: #f4ede0;
+  color: var(--ink-dark);
+  text-align: left;
+  padding: 9px 11px;
+  font-weight: 700;
+  border-bottom: 1px solid var(--line-warm);
+  white-space: nowrap;
+}
+.seo-table td {
+  padding: 8px 11px;
+  border-bottom: 1px solid #efe8da;
+  vertical-align: middle;
+}
+.seo-table tr:last-child td {
+  border-bottom: none;
+}
+.seo-table tr:hover td {
+  background: #faf6ed;
+}
+.stat-mini-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.stat-mini-box {
+  background: #fffdf9;
+  border: 1px solid var(--line-warm);
+  border-radius: 10px;
+  padding: 12px 14px;
+}
+.stat-mini-box h3 {
+  font-size: 14px;
+  margin-bottom: 7px;
+  color: var(--ink-dark);
 }

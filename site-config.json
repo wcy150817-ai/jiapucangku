@@ -1,18 +1,16 @@
 {
-  "site_title": "古籍家谱电子书目录",
-  "site_subtitle": "收录 6.5 万部历代族谱宗谱 PDF 电子版 · 统一 ¥9.9/部 · 微信发网盘链接",
-  "announcement": "全馆古籍家谱电子版 ¥9.9 / 部 · 复制编号加微信发百度网盘链接",
-  "default_price": 9.9,
-  "show_price": true,
-  "bundle_tip": "电子书 ¥9.9/部 · 满 3 部 ¥25 · 百度网盘发货",
+  "site_title": "古籍家谱书目索引",
+  "site_subtitle": "整理收录 6.5 万余部 1949 年前历代族谱 · 宗谱 · 家乘书目索引 · 支持按姓氏与谱籍检索 · 提供人工文献代找咨询",
+  "announcement": "历代古旧家谱书目检索索引 · 登记 GP 文献编号可委托人工核查版本卷册与代找线索",
+  "service_notice": "提供 1949 年前古旧谱牒版本核实与文献线索人工代找服务（不含内页逐字人名代查）",
   "wechat": {
     "mode": "both",
     "wechat_id": "keyokeyo456",
     "wechat_name": "家谱族谱古籍资料",
     "qr_image": "./assets/wechat-qr.jpg",
     "kf_url": "",
-    "kf_button_text": "💬 跳转微信客服",
-    "work_time": "每日 08:30 - 23:30 在线发货"
+    "kf_button_text": "💬 联系人工检索客服",
+    "work_time": "每日 08:30 - 23:30 人工检索响应"
   },
   "site_domain": "https://jiapu.zupufangzhi.com"
 }

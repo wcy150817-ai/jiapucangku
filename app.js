@@ -51,31 +51,113 @@
   };
 
   const STORAGE_FILTER_KEY = "zpfz_jiapu_filter_v1";
-  const STORAGE_BAG_KEY = "zpfz_jiapu_bag_v1";
+  const SHARED_COOKIE_KEY = "zpfz_list_v2";
+  const SHARED_LS_KEY = "zpfz_shared_list_v2";
 
   const $ = (id) => document.getElementById(id);
 
-  function saveBagToStorage() {
+  function readSharedCookie() {
     try {
-      const arr = Array.from(state.bag.entries());
-      if (arr.length) localStorage.setItem(STORAGE_BAG_KEY, JSON.stringify(arr));
-      else localStorage.removeItem(STORAGE_BAG_KEY);
-    } catch {}
+      const m = document.cookie.match(/(?:^|;\s*)zpfz_list_v2=([^;]*)/);
+      if (!m) return null;
+      const arr = JSON.parse(decodeURIComponent(m[1]));
+      return Array.isArray(arr) ? arr : null;
+    } catch {
+      return null;
+    }
   }
 
-  function loadBagFromStorage() {
+  function readLocalSharedMap() {
+    const map = new Map();
+    let list = [];
     try {
-      const raw = localStorage.getItem(STORAGE_BAG_KEY);
-      if (!raw) return;
-      const arr = JSON.parse(raw);
-      if (Array.isArray(arr)) {
-        for (const [k, v] of arr) {
-          if (k != null && v && typeof v === "object") {
-            state.bag.set(Number(k), v);
+      const raw = localStorage.getItem(SHARED_LS_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          list = parsed;
+          for (const it of parsed) {
+            if (it && it.k) {
+              map.set(String(it.k), { k: String(it.k), t: String(it.t || ""), l: String(it.l || "") });
+            }
           }
         }
       }
     } catch {}
+    return { map, list };
+  }
+
+  function saveBagToStorage() {
+    const clean = Array.from(state.bag.values())
+      .filter((x) => x && x.k)
+      .slice(0, 30)
+      .map((x) => ({ k: String(x.k || ""), t: String(x.t || ""), l: String(x.l || "") }));
+    try {
+      localStorage.setItem(SHARED_LS_KEY, JSON.stringify(clean));
+    } catch {}
+    try {
+      const compact = clean.map((x) => ({
+        k: x.k,
+        t: x.t.slice(0, 14),
+        l: x.l.slice(0, 8),
+      }));
+      let idx = 0;
+      while (idx < compact.length && encodeURIComponent(JSON.stringify(compact)).length > 3400) {
+        compact[idx] = { k: compact[idx].k, t: compact[idx].t.slice(0, 5) };
+        idx++;
+      }
+      idx = 0;
+      while (idx < compact.length && encodeURIComponent(JSON.stringify(compact)).length > 3400) {
+        compact[idx] = { k: compact[idx].k };
+        idx++;
+      }
+      while (compact.length > 1 && encodeURIComponent(JSON.stringify(compact)).length > 3400) {
+        compact.shift();
+      }
+      const enc = encodeURIComponent(JSON.stringify(compact));
+      const host = window.location.hostname;
+      const domPart = host.endsWith("zupufangzhi.com") ? "; Domain=.zupufangzhi.com" : "";
+      document.cookie = `${SHARED_COOKIE_KEY}=${enc}; Path=/; Max-Age=2592000; SameSite=Lax${domPart}`;
+    } catch {}
+  }
+
+  function loadBagFromStorage() {
+    state.bag.clear();
+    const ck = readSharedCookie();
+    const { map, list } = readLocalSharedMap();
+    let finalArr = [];
+    if (ck === null) {
+      finalArr = list
+        .filter((it) => it && it.k)
+        .slice(0, 30)
+        .map((it) => ({ k: String(it.k), t: String(it.t || ""), l: String(it.l || "") }));
+    } else if (ck.length === 0) {
+      try {
+        localStorage.setItem(SHARED_LS_KEY, "[]");
+      } catch {}
+      finalArr = [];
+    } else {
+      const seen = new Set();
+      for (const item of ck) {
+        if (!item || !item.k) continue;
+        const k = String(item.k);
+        if (seen.has(k)) continue;
+        seen.add(k);
+        const loc = map.get(k);
+        const ckT = String(item.t || "");
+        const ckL = String(item.l || "");
+        const bestT = loc && loc.t && loc.t.length >= ckT.length ? loc.t : (ckT || k);
+        const bestL = loc && loc.l && loc.l.length >= ckL.length ? loc.l : ckL;
+        finalArr.push({ k, t: bestT, l: bestL });
+      }
+      finalArr = finalArr.slice(0, 30);
+      try {
+        localStorage.setItem(SHARED_LS_KEY, JSON.stringify(finalArr));
+      } catch {}
+    }
+    for (const it of finalArr) {
+      state.bag.set(it.k, it);
+    }
   }
 
   function saveFiltersToStorage() {
@@ -160,9 +242,7 @@
   function decodeRec(r) {
     const sku = `GP-${String(r[0]).padStart(6, "0")}`;
     const prov = state.meta.provinces[r[3]]?.name || "未详";
-    const fmt = state.meta.formats[r[6]]?.name || "电子版";
-    const defPrice = Number(state.cfg?.default_price ?? 9.9);
-    const price = r[9] > 0 ? r[9] : defPrice;
+    const fmt = state.meta.formats[r[6]]?.name || "PDF";
     return {
       skuNum: r[0],
       sku,
@@ -174,7 +254,6 @@
       fmt,
       fileCount: r[7],
       sizeStr: r[8],
-      price,
       hallName: r[10] || "",
     };
   }
@@ -387,7 +466,7 @@
       state.filtered = state.meta.featured || [];
       state.hallFallbackUsed = false;
       $("resultStatus").innerHTML =
-        `馆藏共 <strong>${state.meta.total_works.toLocaleString()}</strong> 部 · 请先在上方输入<strong>姓氏</strong>（或点击常见姓氏）查询`;
+        `共收录 <strong>${state.meta.total_works.toLocaleString()}</strong> 部书目索引 · 请在上方输入<strong>姓氏</strong>或选择<strong>省份</strong>检索`;
       renderSurnameLoreCard();
       renderFacetPanel(null);
       renderHallAdvisor();
@@ -492,9 +571,9 @@
       banner.style.display = "flex";
       banner.innerHTML = `
         <div style="flex:1;">
-          古谱多将「<strong>${esc(hName)}</strong>」印于卷首内页而非封面书名。以下保留 ${esc(sLabel)} 书目共 <strong>${state.filtered.length}</strong> 部，建议按省县筛选或同县多部打包带回自行翻阅。
+          古谱多将「<strong>${esc(hName)}</strong>」印于卷首内页而非封面书名。以下保留 ${esc(sLabel)} 书目共 <strong>${state.filtered.length}</strong> 部，建议按省县筛选后登记编号委托核查。
         </div>
-        <button type="button" class="btn-wx" id="askHallBundleBtn" style="padding:5px 12px;font-size:12px;">咨询同县打包</button>
+        <button type="button" class="btn-wx" id="askHallBundleBtn" style="padding:5px 12px;font-size:12px;">委托人工代找</button>
       `;
     } else if (state.hall.startsWith("LORE:")) {
       banner.style.display = "flex";
@@ -512,7 +591,7 @@
     if ($("askHallBundleBtn")) {
       $("askHallBundleBtn").onclick = () => {
         const loc = state.provIdx >= 0 ? state.meta.provinces[state.provIdx].name + state.region : "不限地区";
-        openWechatModal(`您好！我想咨询【${sLabel} · ${loc}】同地区家谱电子书打包价格。`);
+        openWechatModal(`您好！我想委托人工核查代找【${sLabel} · ${loc}】相关古旧家谱文献线索。`);
       };
     }
     if ($("clearHallOnlyBtn")) {
@@ -616,7 +695,7 @@
         <div class="lore-big-seal">${esc(state.surname || key)}</div>
         <div style="flex:1;">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-            <strong style="font-size:15px;">${esc(state.surname || key)}氏源流与堂号参考（馆藏 ${totalCnt.toLocaleString()} 部）</strong>
+            <strong style="font-size:15px;">${esc(state.surname || key)}氏源流与堂号参考（收录 ${totalCnt.toLocaleString()} 部）</strong>
             ${slugHtml}
           </div>
           <p style="font-size:12.5px;color:var(--ink-mid);margin-top:2px;">${esc(info.origin)}</p>
@@ -694,11 +773,11 @@
       grid.innerHTML = `<div class="box-card" style="grid-column:1/-1;text-align:center;padding:36px 20px;">
         <div style="font-size:16px;font-weight:700;margin-bottom:6px;">当前细分条件下暂无对应书目</div>
         <p style="font-size:13px;color:var(--ink-mid);margin-bottom:14px;">
-          古谱常按古县名或支派命名，建议放宽地区或分类限制查看本姓全部家谱（支持多本打包优惠）。
+          古谱常按古县名或支派命名，建议放宽地区或分类限制查看全部相关谱目，或联系人工检索客服协助查找线索。
         </p>
         <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;">
           ${state.surname ? `<button class="ghost-btn" id="keepSurnameOnlyBtn" style="padding:8px 14px;">查看全部${esc(state.surname)}氏家谱</button>` : ""}
-          <button class="btn-wx" id="emptyAskWxBtn" style="padding:8px 16px;font-size:13.5px;">微信咨询打包</button>
+          <button class="btn-wx" id="emptyAskWxBtn" style="padding:8px 16px;font-size:13.5px;">委托人工代找</button>
         </div>
       </div>`;
       $("pageLabel").textContent = "0 / 0";
@@ -718,20 +797,19 @@
       }
       if ($("emptyAskWxBtn")) {
         $("emptyAskWxBtn").onclick = () =>
-          openWechatModal(`您好！我想咨询【${state.surname || ""}氏】家谱电子书及同地区打包优惠。`);
+          openWechatModal(`您好！我想委托人工代找【${state.surname ? state.surname + "氏" : "相关地区"}】古旧家谱文献线索。`);
       }
       return;
     }
 
     const start = (state.page - 1) * state.pageSize;
     const slice = state.filtered.slice(start, start + state.pageSize);
-    const showPrice = state.cfg?.show_price !== false;
 
     grid.innerHTML = slice
       .map((raw) => {
         const b = decodeRec(raw);
         const loc = b.region ? `${b.prov} · ${b.region}` : b.prov;
-        const inBag = state.bag.has(b.skuNum);
+        const inBag = state.bag.has(b.sku);
         const badges = [];
         if (loc && loc !== "未详") badges.push(`<span class="b-tag loc">${esc(loc)}</span>`);
         if (b.hallName) badges.push(`<span class="b-tag" style="background:#fdf3e1;color:#8a5612;border-color:#ebd2a4;">${esc(b.hallName)}</span>`);
@@ -742,20 +820,20 @@
           <div class="card-top">
             <div class="clan-stamp">${esc(b.surname || "谱")}</div>
             <div class="book-main">
-              <div class="book-sku">编号 ${esc(b.sku)}</div>
+              <div class="book-sku">索引编号 ${esc(b.sku)}</div>
               <h2 class="book-name">${esc(b.title)}</h2>
               <div class="book-badges">${badges.join("")}</div>
             </div>
           </div>
           <div class="card-foot">
             <div class="price-wrap">
-              ${showPrice ? `<span class="price-now">¥${b.price}</span>` : `<span style="font-size:13px;color:var(--ink-mid);">电子版</span>`}
+              <span class="service-tag">书目可核查</span>
             </div>
             <div class="card-btns">
               <button class="btn-pick ${inBag ? "picked" : ""}" data-pick="${b.skuNum}">
-                ${inBag ? "✓ 已选" : "+ 选书"}
+                ${inBag ? "✓ 已待查" : "+ 待查"}
               </button>
-              <button class="btn-wx" data-buy="${b.skuNum}">微信获取</button>
+              <button class="btn-wx" data-buy="${b.skuNum}">💬 委托代找</button>
             </div>
           </div>
         </article>`;
@@ -767,23 +845,6 @@
     $("nextBtn").disabled = state.page >= totalPages;
   }
 
-  function calcBagTotal() {
-    const items = Array.from(state.bag.values());
-    const defPrice = Number(state.cfg?.default_price ?? 9.9);
-    let stdCnt = 0;
-    let customSum = 0;
-    for (const b of items) {
-      if (Math.abs(b.price - defPrice) < 0.01 && Math.abs(defPrice - 9.9) < 0.01) {
-        stdCnt++;
-      } else {
-        customSum += b.price;
-      }
-    }
-    const bundles = Math.floor(stdCnt / 3);
-    const rem = stdCnt % 3;
-    return customSum + bundles * 25 + rem * defPrice;
-  }
-
   function updateBagUI() {
     const cnt = state.bag.size;
     const bar = $("bagBar");
@@ -792,14 +853,12 @@
       return;
     }
     bar.classList.add("show");
-    const total = calcBagTotal();
     $("bagCount").textContent = String(cnt);
-    $("bagPrice").textContent = `¥${total.toFixed(1).replace(/\.0$/, "")}${cnt >= 3 ? " (已享打包价)" : ""}`;
   }
 
   function findBookInCurrentOrPool(skuNum) {
     const raw = state.filtered.find((r) => r[0] === skuNum) || (state.allPool && state.allPool.find((r) => r[0] === skuNum));
-    return raw ? decodeRec(raw) : state.bag.get(skuNum);
+    return raw ? decodeRec(raw) : null;
   }
 
   async function openWechatModal(inquiryText) {
@@ -884,7 +943,8 @@
     const triggerPrimarySearch = () => {
       clearTimeout(surnameTimer);
       const nextS = normalizeSurnameInput($("surnameInput").value);
-      if (!nextS) {
+      const nextQ = $("qInput") ? $("qInput").value.trim() : "";
+      if (!nextS && state.provIdx < 0 && !nextQ) {
         showSurnameWarn();
         return;
       }
@@ -903,27 +963,17 @@
     $("qBtn").onclick = triggerPrimarySearch;
 
     $("selProv").onchange = (e) => {
+      clearSurnameWarn();
       state.provIdx = e.target.value === "" ? -1 : Number(e.target.value);
       state.region = "";
       state.page = 1;
-      if (!state.surname) {
-        // 还没输必填姓氏时，先更新地区下拉框并轻提示输入姓氏
-        if (state.allPool) rebuildCascadingControls(state.allPool);
-        saveFiltersToStorage();
-        showSurnameWarn();
-        return;
-      }
       executeFilter();
     };
 
     $("selRegion").onchange = (e) => {
+      clearSurnameWarn();
       state.region = e.target.value;
       state.page = 1;
-      if (!state.surname) {
-        saveFiltersToStorage();
-        showSurnameWarn();
-        return;
-      }
       executeFilter();
     };
 
@@ -986,12 +1036,18 @@
 
       const pickBtn = e.target.closest("[data-pick]");
       if (pickBtn) {
+        // Read-Before-Write：写前重读最新存储，防止移动端 bfcache 后退或跨标签旧内存冲单
+        loadBagFromStorage();
         const num = Number(pickBtn.dataset.pick);
-        if (state.bag.has(num)) {
-          state.bag.delete(num);
+        const sku = `GP-${String(num).padStart(6, "0")}`;
+        if (state.bag.has(sku)) {
+          state.bag.delete(sku);
         } else {
           const b = findBookInCurrentOrPool(num);
-          if (b) state.bag.set(num, b);
+          if (b) {
+            const loc = b.region ? `${b.prov}·${b.region}` : b.prov;
+            state.bag.set(sku, { k: sku, t: b.title, l: loc });
+          }
         }
         saveBagToStorage();
         renderBooks();
@@ -1005,11 +1061,10 @@
         const b = findBookInCurrentOrPool(num);
         if (b) {
           const loc = b.region ? `${b.prov}${b.region}` : b.prov;
-          const priceStr = state.cfg?.show_price !== false ? `（¥${b.price}）` : "";
           const msg =
-            `您好！我想获取这部家谱电子书${priceStr}：\n` +
+            `您好！我在书目索引中检索到以下家谱条目，想委托人工核查版本卷册与代找线索：\n` +
             `【${b.sku}】《${b.title}》\n` +
-            `谱籍：${loc} ｜ 规格：${b.fmt}（${b.fileCount}册，${b.sizeStr}）`;
+            `谱籍：${loc} ｜ 著录：${b.fmt}（${b.fileCount}册，${b.sizeStr}）`;
           openWechatModal(msg);
         }
       }
@@ -1044,8 +1099,8 @@
     };
 
     $("fabWechatBtn").onclick = () => {
-      const hint = state.surname ? `（想查 ${state.surname}氏 家谱）` : "";
-      openWechatModal(`您好！我想咨询家谱电子书${hint}。`);
+      const hint = state.surname ? `（想查 ${state.surname}氏 相关古旧家谱）` : "";
+      openWechatModal(`您好！我想咨询古旧家谱目录检索与人工代找线索服务${hint}。`);
     };
 
     $("clearBagBtn").onclick = () => {
@@ -1056,16 +1111,29 @@
     };
 
     $("checkoutBagBtn").onclick = () => {
+      loadBagFromStorage();
+      updateBagUI();
       const items = Array.from(state.bag.values());
-      const sum = calcBagTotal();
-      const lines = items.map((b, i) => `${i + 1}. 【${b.sku}】《${b.title}》`);
-      const bundleTag = items.length >= 3 ? "（已按满3部¥25打包优惠计价）" : "";
+      if (!items.length) return;
+      const lines = items.map((b, i) => `${i + 1}. 【${b.k}】《${b.t}》${b.l ? "（" + b.l + "）" : ""}`);
       const msg =
-        `您好！我选好了以下 ${items.length} 部家谱电子书，合计 ¥${sum.toFixed(1).replace(/\.0$/, "")}${bundleTag}：\n` +
-        lines.join("\n") +
-        `\n麻烦发一下收款码与网盘链接。`;
+        `您好！我在书目索引中登记了以下 ${items.length} 部待查文献，想委托人工协助核查版本卷册与代找线索：\n` +
+        lines.join("\n");
       openWechatModal(msg);
     };
+
+    const refreshBagState = () => {
+      loadBagFromStorage();
+      updateBagUI();
+      if (state.meta) renderBooks();
+    };
+    window.addEventListener("pageshow", () => refreshBagState());
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") refreshBagState();
+    });
+    window.addEventListener("storage", (ev) => {
+      if (!ev.key || ev.key === SHARED_LS_KEY) refreshBagState();
+    });
 
     $("closeWxModalBtn").onclick = () => $("wxBackdrop").classList.remove("open");
     $("wxBackdrop").onclick = (e) => {
@@ -1097,7 +1165,7 @@
         if (state.provIdx >= 0) parts.push(state.meta.provinces[state.provIdx].name);
         if (state.region) parts.push(state.region);
         const scope = parts.length ? `【${parts.join(" · ")}】` : "同县/同姓多部";
-        openWechatModal(`您好！我想咨询${scope}家谱电子书的打包优惠价格。`);
+        openWechatModal(`您好！我想委托人工核查代找${scope}古旧家谱文献线索。`);
       };
     }
   }
@@ -1144,7 +1212,7 @@
       if ($("navBrandText")) $("navBrandText").textContent = state.cfg.site_title;
     }
     if (state.cfg.site_subtitle) $("siteSubtitle").textContent = state.cfg.site_subtitle;
-    if (state.cfg.bundle_tip && $("footerBundleTip")) $("footerBundleTip").textContent = state.cfg.bundle_tip;
+    if (state.cfg.service_notice && $("footerBundleTip")) $("footerBundleTip").textContent = state.cfg.service_notice;
 
     loadBagFromStorage();
     updateBagUI();

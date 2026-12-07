@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>未找到该目录页面 (404) — 古籍家谱书目索引</title>
+  <meta name="robots" content="noindex, follow" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", serif;
+      background: #f7f3ea;
+      color: #1f1c18;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 16px;
+      line-height: 1.65;
+    }
+    .card {
+      max-width: 640px;
+      width: 100%;
+      background: #fffdf8;
+      border: 1px solid #e4dccb;
+      border-radius: 14px;
+      padding: 32px 26px;
+      text-align: center;
+      box-shadow: 0 10px 30px rgba(45, 35, 20, 0.06);
+    }
+    .seal {
+      display: inline-flex;
+      width: 52px;
+      height: 52px;
+      border-radius: 10px;
+      background: #9e2a2b;
+      color: #fffdf8;
+      align-items: center;
+      justify-content: center;
+      font-size: 24px;
+      font-weight: 700;
+      margin-bottom: 14px;
+    }
+    h1 { font-size: 21px; margin-bottom: 8px; }
+    p { font-size: 14px; color: #575047; margin-bottom: 18px; }
+    .btns { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-bottom: 20px; }
+    .btn-main {
+      background: #9e2a2b;
+      color: #fff;
+      text-decoration: none;
+      padding: 10px 20px;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .btn-wx {
+      background: #07c160;
+      color: #fff;
+      border: none;
+      padding: 10px 18px;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .sub-title { font-size: 12.5px; color: #877e72; margin-bottom: 10px; }
+    .pills { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+    .pill {
+      border: 1px solid #e4dccb;
+      background: #faf6ed;
+      color: #2c2620;
+      text-decoration: none;
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 12.5px;
+    }
+    .pill:hover { border-color: #9e2a2b; color: #9e2a2b; }
+    .tip { margin-top: 14px; font-size: 12.5px; color: #07c160; font-weight: 600; display: none; }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <div class="seal">寻</div>
+    <h1>您访问的书目路径不存在或已归并</h1>
+    <p>可返回检索大厅按姓氏、省份、县名直接查询 1949 年前历代谱牒与地方旧志目录，或复制微信号委托人工协助核查文献线索。</p>
+    <div class="btns">
+      <a class="btn-main" href="/">返回书目检索首页</a>
+      <button type="button" class="btn-wx" id="copyWx404">💬 复制人工检索微信 (keyokeyo456)</button>
+    </div>
+    <div id="tip404" class="tip">✅ 已复制人工检索微信号「keyokeyo456」，请打开微信添加咨询。</div>
+    <div class="sub-title">常用书目分类直达：</div>
+    <div class="pills"><a class="pill" href="/">家谱检索大厅</a><a class="pill" href="/surnames/index.html">百家姓族谱总表</a><a class="pill" href="/regions/index.html">全国分省家谱目录</a><a class="pill" href="/combos/index.html">各省大姓专目总表</a><a class="pill" href="/articles/index.html">寻根迁徙读谱专栏</a><a class="pill" href="https://fangzhi.zupufangzhi.com/">古籍地方志书目 →</a><a class="pill" href="https://zupufangzhi.com/">族谱方志总门户</a></div>
+  </main>
+  <script>
+    document.getElementById("copyWx404").onclick = async function () {
+      var wx = "keyokeyo456";
+      try { await navigator.clipboard.writeText(wx); } catch (e) {
+        var t = document.createElement("textarea"); t.value = wx; document.body.appendChild(t); t.select(); document.execCommand("copy"); t.remove();
+      }
+      document.getElementById("tip404").style.display = "block";
+    };
+  </script>
+</body>
+</html>
